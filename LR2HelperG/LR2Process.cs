@@ -11,7 +11,9 @@ namespace LR2HelperG {
         int Lanecover,
         double Bpm,
         int Hispeed,
-        int Scrollspeed
+        int Scrollspeed,
+        int GaugePct = -1,
+        GaugeType? GaugeKind = null
     ) {
         public static readonly LR2State Idle = new(false, 0, 0, 0, 0, 0);
     }
@@ -45,6 +47,9 @@ namespace LR2HelperG {
         private IntPtr _baseAddr;   // HISPEED 構造体ポインタ（動的に捕捉）
         private IntPtr _asmBuf;     // LR2 プロセス内に確保した実行コードバッファ
         private IntPtr _regBuf;     // LR2 プロセス内に確保したデータバッファ（捕捉値格納）
+
+        private GaugeGraphData? _lastGaugeData;
+        private int             _gaugeTick;
 
         private volatile bool _disposed;
         private Thread? _thread;
@@ -218,8 +223,13 @@ namespace LR2HelperG {
                 try {
                     var scene = ReadI32(Offset(OFF_SCENE));
                     if (scene == 4) {
-                        StateUpdated?.Invoke(BuildState());
+                        // ゲージデータは ~0.5秒ごとに更新（ReadProcessMemory のコスト削減）
+                        if (_gaugeTick++ % 30 == 0)
+                            _lastGaugeData = GaugeGraphReader.TryRead(_handle, _pid);
+                        StateUpdated?.Invoke(BuildState(_lastGaugeData));
                     } else {
+                        _lastGaugeData = null;
+                        _gaugeTick     = 0;
                         StateUpdated?.Invoke(LR2State.Idle);
                     }
                 } catch {
@@ -230,7 +240,7 @@ namespace LR2HelperG {
             Status("LR2body プロセス終了を検出");
         }
 
-        private LR2State BuildState() {
+        private LR2State BuildState(GaugeGraphData? gauge) {
             int hispeed      = ReadI32(Offset(OFF_HISPEED));
             int lanecover    = ReadI32(Offset(OFF_LANECOVER));
             int hispeedOpt   = ReadI32(Offset(OFF_HISPEED_OPTION));
@@ -241,13 +251,25 @@ namespace LR2HelperG {
             double calBpm = CalcBpm(bpm, bpmPower, hispeedOpt);
             double green  = CalcGreen(hispeed, scrollspeed, calBpm, lanecover);
 
+            int gaugePct        = -1;
+            GaugeType? gaugeKind = null;
+            if (gauge != null) {
+                var best = gauge.BestLast();
+                if (best.HasValue) {
+                    gaugePct  = best.Value.value;
+                    gaugeKind = best.Value.type;
+                }
+            }
+
             return new LR2State(
                 Playing:     true,
                 GreenNumber: green,
                 Lanecover:   lanecover,
                 Bpm:         bpm,
                 Hispeed:     hispeed,
-                Scrollspeed: scrollspeed
+                Scrollspeed: scrollspeed,
+                GaugePct:    gaugePct,
+                GaugeKind:   gaugeKind
             );
         }
 

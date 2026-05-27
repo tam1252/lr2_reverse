@@ -124,9 +124,22 @@ namespace LR2HelperG {
                 _greenLabel.Text  = state.GreenNumber > 0
                     ? $"{(int)state.GreenNumber}" : "---";
                 _subLabel.Text    = $"LC:{state.Lanecover}%  HS:{state.Hispeed / 10.0:F1}";
-                _statusLabel.Text = $"BPM:{(int)state.Bpm}";
+                var gaugeStr = state.GaugePct >= 0
+                    ? $"  {GaugePrefix(state.GaugeKind)}:{state.GaugePct}%"
+                    : "";
+                _statusLabel.Text = $"BPM:{(int)state.Bpm}{gaugeStr}";
             });
         }
+
+        private static string GaugePrefix(GaugeType? t) => t switch {
+            GaugeType.Easy   => "E",
+            GaugeType.Normal => "N",
+            GaugeType.Hard   => "H",
+            GaugeType.ExHard => "EH",
+            GaugeType.Type4  => "T4",
+            GaugeType.Type5  => "T5",
+            _                => "G",
+        };
 
         public void UpdateIdle() {
             InvokeIfNeeded(() => {
