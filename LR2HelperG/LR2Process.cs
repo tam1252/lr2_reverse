@@ -58,7 +58,9 @@ namespace LR2HelperG {
         /// <summary>LR2 検出時に発火。LR2 インストールフォルダを渡す</summary>
         public event Action<string>?   Lr2FolderDetected;
 
-        public int DstY { get; set; } = 618;
+        public int DstY         { get; set; } = 618;
+        /// <summary>LR2 スクロールスピード設定値（標準=100）。メモリオフセット未確認のため手動設定。</summary>
+        public int ScrollSpeed  { get; set; } = 100;
 
         public void Start() {
             _thread = new Thread(Loop) {
@@ -243,7 +245,7 @@ namespace LR2HelperG {
             int lanecover = ReadI32(Offset(OFF_LANECOVER));
             double bpm    = ReadF64(Offset(OFF_BPM));
 
-            double green = CalcGreen(hispeed, lanecover);
+            double green = CalcGreen(hispeed, ScrollSpeed, lanecover);
 
             int gaugePct        = -1;
             GaugeType? gaugeKind = null;
@@ -269,14 +271,17 @@ namespace LR2HelperG {
 
         // ──────────────────────────────────────────────
         // 緑数字計算
-        //   10 × (2123/725) × 10000 × (DST_Y / (HS × SCROLL)) × (1 - SUD+/100)
-        //   SCROLL = 100 固定のため 10 × 10000/100 = 1000 にまとめる
+        //   green = 300 × DST_Y / (HI-SPEED × SCROLL/100) × (1 - SUD+/100)
+        //
+        //   HI-SPEED: BPM × HSディスプレイ乗数（0x00 から読み取る値）
+        //   SCROLL   : スクロールスピード設定値（通常 100）
+        //   300      = 60000 ms/min ÷ 200 px/beat（LR2 内部単位）
         // ──────────────────────────────────────────────
 
-        private double CalcGreen(int hispeed, int lanecover) {
-            if (hispeed <= 0) return 0;
-            return 1000.0 * (2123.0 / 725.0) * DstY
-                   / hispeed
+        private double CalcGreen(int hispeed, int scrollspeed, int lanecover) {
+            if (hispeed <= 0 || scrollspeed <= 0) return 0;
+            return 300.0 * DstY
+                   / (hispeed * scrollspeed / 100.0)
                    * (1.0 - lanecover / 100.0);
         }
 
