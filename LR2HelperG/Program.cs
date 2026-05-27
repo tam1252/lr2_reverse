@@ -10,13 +10,11 @@ var settings = Settings.Load();
 var overlay  = new OverlayForm(settings);
 var lr2      = new LR2Process {
     DstY = settings.DstY,
-    DstX = settings.DstX,
 };
 
 // DST 変更（スキン CSV 読み込み or 手動設定）→ LR2Process に反映
-overlay.DstChanged += (y, x) => {
+overlay.DstChanged += y => {
     lr2.DstY = y;
-    lr2.DstX = x;
 };
 
 // LR2 検出時: フォルダをオーバーレイに渡す（スキン CSV 自動検索用）

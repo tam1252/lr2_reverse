@@ -6,8 +6,7 @@ using System.Text.Json.Serialization;
 namespace LR2HelperG {
 
     internal sealed class Settings {
-        public int  DstY        { get; set; } = 482;
-        public int  DstX        { get; set; } = 288;
+        public int  DstY        { get; set; } = 618;
         public int  WindowX     { get; set; } = 10;
         public int  WindowY     { get; set; } = 300;
         public double Opacity   { get; set; } = 0.85;

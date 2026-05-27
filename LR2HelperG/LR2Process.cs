@@ -28,10 +28,12 @@ namespace LR2HelperG {
         };
 
         // メモリ読み取りで使うオフセット（baseAddr 相対）
-        // 実測確認済み: 0x00 = SUDDEN+%、0x98 = hispeed × 10
-        private const int OFF_LANECOVER = 0x00000;  // SUDDEN+ (0-100)
-        private const int OFF_HISPEED   = 0x00098;  // hispeed × 10
-        private const int OFF_BPM       = 0x97950;  // double
+        // 実測確認済み:
+        //   0x00 = HS 有効値（BPM 込み。green = この値 × (1 - SUD+/100)）
+        //   0x20 = SUDDEN+ (0-100)
+        private const int OFF_HISPEED   = 0x00000;
+        private const int OFF_LANECOVER = 0x00020;
+        private const int OFF_BPM       = 0x97950;  // double（表示用）
         private const int OFF_SCENE     = 0x23DB4;
 
         // baseAddr 捕捉用コードインジェクションのオフセット（prog_baseAddr 相対）
@@ -56,8 +58,7 @@ namespace LR2HelperG {
         /// <summary>LR2 検出時に発火。LR2 インストールフォルダを渡す</summary>
         public event Action<string>?   Lr2FolderDetected;
 
-        public int DstY { get; set; } = 482;
-        public int DstX { get; set; } = 288;
+        public int DstY { get; set; } = 618;
 
         public void Start() {
             _thread = new Thread(Loop) {
@@ -238,8 +239,8 @@ namespace LR2HelperG {
         }
 
         private LR2State BuildState(GaugeGraphData? gauge) {
-            int hispeed   = ReadI32(Offset(OFF_HISPEED));    // × 10
-            int lanecover = ReadI32(Offset(OFF_LANECOVER));  // 0-100
+            int hispeed   = ReadI32(Offset(OFF_HISPEED));
+            int lanecover = ReadI32(Offset(OFF_LANECOVER));
             double bpm    = ReadF64(Offset(OFF_BPM));
 
             double green = CalcGreen(hispeed, lanecover);
@@ -268,16 +269,13 @@ namespace LR2HelperG {
 
         // ──────────────────────────────────────────────
         // 緑数字計算
-        // LR2 は BPM 変化に応じてメモリ上の hispeed を自動更新するため、
-        // BPM を式に含める必要はない
-        //
-        // green = 10 × (2173/725) × DST_Y / hispeed × (1 - LANECOVER/100)
-        //   hispeed: メモリ上の値 (実倍率 × 10)
+        //   10 × (2123/725) × 10000 × (DST_Y / (HS × SCROLL)) × (1 - SUD+/100)
+        //   SCROLL = 100 固定のため 10 × 10000/100 = 1000 にまとめる
         // ──────────────────────────────────────────────
 
         private double CalcGreen(int hispeed, int lanecover) {
             if (hispeed <= 0) return 0;
-            return 10.0 * (2173.0 / 725.0) * DstY
+            return 1000.0 * (2123.0 / 725.0) * DstY
                    / hispeed
                    * (1.0 - lanecover / 100.0);
         }

@@ -101,7 +101,7 @@ namespace LR2HelperG {
             menu.Items.Add(new ToolStripSeparator());
 
             // 手動で DST 値を上書き
-            menu.Items.Add("DST_Y / DST_X を手動設定…", null, OnConfigureDst);
+            menu.Items.Add("DST_Y を手動設定…", null, OnConfigureDst);
             menu.Items.Add("透明度設定…", null, OnConfigureOpacity);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("終了", null, (_, _) => Application.Exit());
@@ -130,7 +130,7 @@ namespace LR2HelperG {
                 _greenLabel.ForeColor = Color.Lime;
                 _greenLabel.Text  = state.GreenNumber > 0
                     ? $"{(int)state.GreenNumber}" : "---";
-                _subLabel.Text    = $"LC:{state.Lanecover}%  HS:{state.Hispeed / 10.0:F1}";
+                _subLabel.Text    = $"SUD+:{state.Lanecover}%";
                 var gaugeStr = state.GaugePct >= 0
                     ? $"  {GaugePrefix(state.GaugeKind)}:{state.GaugePct}%"
                     : "";
@@ -211,7 +211,7 @@ namespace LR2HelperG {
             });
         }
 
-        public event Action<int, int>? DstChanged;
+        public event Action<int>? DstChanged;
 
         // ──────────────────────────────────────────────
         // スキン CSV 選択
@@ -269,17 +269,16 @@ namespace LR2HelperG {
                 return;
             }
 
-            _settings.DstY       = result.Value.DstY;
-            _settings.DstX       = result.Value.DstX;
+            _settings.DstY        = result.Value.DstY;
             _settings.SkinCsvPath = path;
             _settings.Save();
 
-            DstChanged?.Invoke(_settings.DstY, _settings.DstX);
+            DstChanged?.Invoke(_settings.DstY);
             BuildContextMenu();
 
             if (!silent)
                 MessageBox.Show(
-                    $"DST_Y = {_settings.DstY}\nDST_X = {_settings.DstX}\n\n{Path.GetFileName(path)} から読み込みました。",
+                    $"DST_Y = {_settings.DstY}\n\n{Path.GetFileName(path)} から読み込みました。",
                     "スキン CSV 適用",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -289,12 +288,11 @@ namespace LR2HelperG {
         // ──────────────────────────────────────────────
 
         private void OnConfigureDst(object? s, EventArgs e) {
-            using var dlg = new DstConfigDialog(_settings.DstY, _settings.DstX);
+            using var dlg = new DstConfigDialog(_settings.DstY);
             if (dlg.ShowDialog(this) != DialogResult.OK) return;
             _settings.DstY = dlg.DstY;
-            _settings.DstX = dlg.DstX;
             _settings.Save();
-            DstChanged?.Invoke(_settings.DstY, _settings.DstX);
+            DstChanged?.Invoke(_settings.DstY);
         }
 
         private void OnConfigureOpacity(object? s, EventArgs e) {
@@ -436,39 +434,34 @@ namespace LR2HelperG {
 
     internal sealed class DstConfigDialog : Form {
         private readonly NumericUpDown _dstYSpinner;
-        private readonly NumericUpDown _dstXSpinner;
 
         public int DstY => (int)_dstYSpinner.Value;
-        public int DstX => (int)_dstXSpinner.Value;
 
-        public DstConfigDialog(int dstY, int dstX) {
+        public DstConfigDialog(int dstY) {
             Text            = "DST 手動設定";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox     = false;
             MinimizeBox     = false;
             StartPosition   = FormStartPosition.CenterParent;
-            ClientSize      = new Size(280, 160);
+            ClientSize      = new Size(280, 110);
 
             var lblY = new Label { Text = "DST_Y（= #DST_LINE.y + #DST_LINE.h）:", Location = new Point(10, 15), AutoSize = true };
             _dstYSpinner = new NumericUpDown { Location = new Point(10, 35), Width = 120, Minimum = 1, Maximum = 9999, Value = dstY };
 
-            var lblX = new Label { Text = "DST_X（= #DST_LINE.w）:", Location = new Point(10, 68), AutoSize = true };
-            _dstXSpinner = new NumericUpDown { Location = new Point(10, 88), Width = 120, Minimum = 1, Maximum = 9999, Value = dstX };
-
             var lblHint = new Label {
-                Text      = "デフォルト: DST_Y=482, DST_X=288",
-                Location  = new Point(10, 122),
+                Text      = "デフォルト: DST_Y=618",
+                Location  = new Point(10, 72),
                 AutoSize  = true,
                 ForeColor = SystemColors.GrayText,
                 Font      = new Font(Font, FontStyle.Italic),
             };
 
-            var btnOk     = new Button { Text = "OK",     DialogResult = DialogResult.OK,     Location = new Point(155, 84), Width = 50 };
-            var btnCancel = new Button { Text = "キャンセル", DialogResult = DialogResult.Cancel, Location = new Point(210, 84), Width = 60 };
+            var btnOk     = new Button { Text = "OK",     DialogResult = DialogResult.OK,     Location = new Point(155, 34), Width = 50 };
+            var btnCancel = new Button { Text = "キャンセル", DialogResult = DialogResult.Cancel, Location = new Point(210, 34), Width = 60 };
 
             AcceptButton = btnOk;
             CancelButton = btnCancel;
-            Controls.AddRange(new Control[] { lblY, _dstYSpinner, lblX, _dstXSpinner, lblHint, btnOk, btnCancel });
+            Controls.AddRange(new Control[] { lblY, _dstYSpinner, lblHint, btnOk, btnCancel });
         }
     }
 }

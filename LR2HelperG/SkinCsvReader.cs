@@ -5,19 +5,18 @@ using System.Text;
 
 namespace LR2HelperG {
 
-    internal readonly record struct DstValues(int DstY, int DstX);
+    internal readonly record struct DstValues(int DstY);
 
     internal static class SkinCsvReader {
 
         // ──────────────────────────────────────────────
-        // スキン CSV を読んで DST_Y / DST_X を計算
+        // スキン CSV を読んで DST_Y を計算
         //
         // LR2 スキン CSV の #DST_LINE 書式（タブ区切り）:
         //   #DST_LINE  num  time  x  y  w  h  acc  a  r  g  b  ...
         //   [0]        [1]  [2]   [3][4][5][6] ...
         //
         //   DST_Y = y + h = values[4] + values[6]
-        //   DST_X = w     = values[5]
         // ──────────────────────────────────────────────
         public static DstValues? TryParse(string csvPath) {
             if (!File.Exists(csvPath)) return null;
@@ -50,13 +49,11 @@ namespace LR2HelperG {
 
                 if (!int.TryParse(cols[2].Trim(), out int time) || time != 0) continue;
                 if (!int.TryParse(cols[4].Trim(), out int y)) continue;
-                if (!int.TryParse(cols[5].Trim(), out int w)) continue;
                 if (!int.TryParse(cols[6].Trim(), out int h)) continue;
 
                 int dstY = y + h;
-                int dstX = w;
 
-                if (dstY > 0 && dstX > 0) return new DstValues(dstY, dstX);
+                if (dstY > 0) return new DstValues(dstY);
             }
             return null;
         }
