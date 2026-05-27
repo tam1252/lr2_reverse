@@ -9,13 +9,14 @@ namespace LR2HelperG {
 
     internal sealed class OverlayForm : Form {
 
-        private readonly Label    _greenLabel;
-        private readonly Label    _subLabel;
-        private readonly Label    _statusLabel;
-        private Point             _dragOffset;
-        private bool              _dragging;
-        private readonly Settings _settings;
-        private string            _lr2Folder = "";
+        private readonly Label      _greenLabel;
+        private readonly Label      _subLabel;
+        private readonly Label      _statusLabel;
+        private readonly PictureBox _gaugeGraph;
+        private Point               _dragOffset;
+        private bool                _dragging;
+        private readonly Settings   _settings;
+        private string              _lr2Folder = "";
 
         public OverlayForm(Settings settings) {
             _settings = settings;
@@ -27,7 +28,7 @@ namespace LR2HelperG {
             ShowInTaskbar   = false;
             StartPosition   = FormStartPosition.Manual;
             Location        = new Point(settings.WindowX, settings.WindowY);
-            Size            = new Size(140, 82);
+            Size            = new Size(140, 114);
             Cursor          = Cursors.SizeAll;
 
             _greenLabel = new Label {
@@ -63,7 +64,13 @@ namespace LR2HelperG {
                 BackColor = Color.Transparent,
             };
 
-            Controls.AddRange(new Control[] { _greenLabel, _subLabel, _statusLabel });
+            _gaugeGraph = new PictureBox {
+                Location  = new Point(2, 83),
+                Size      = new Size(136, 28),
+                BackColor = Color.FromArgb(20, 20, 20),
+            };
+
+            Controls.AddRange(new Control[] { _greenLabel, _subLabel, _statusLabel, _gaugeGraph });
             BuildContextMenu();
 
             foreach (Control c in Controls) {
@@ -128,6 +135,7 @@ namespace LR2HelperG {
                     ? $"  {GaugePrefix(state.GaugeKind)}:{state.GaugePct}%"
                     : "";
                 _statusLabel.Text = $"BPM:{(int)state.Bpm}{gaugeStr}";
+                DrawGaugeGraph(state.Gauge);
             });
         }
 
@@ -141,12 +149,56 @@ namespace LR2HelperG {
             _                => "G",
         };
 
+        private void DrawGaugeGraph(GaugeGraphData? gauge) {
+            if (gauge?.PrimaryType == null) {
+                var old = _gaugeGraph.Image;
+                _gaugeGraph.Image = null;
+                old?.Dispose();
+                return;
+            }
+
+            var type = gauge.PrimaryType.Value;
+            var data = gauge.Graphs[(int)type];
+            int w = _gaugeGraph.Width;
+            int h = _gaugeGraph.Height;
+
+            var bmp = new System.Drawing.Bitmap(w, h);
+            using var g = System.Drawing.Graphics.FromImage(bmp);
+            g.Clear(Color.FromArgb(20, 20, 20));
+
+            // Hard/ExHard は赤系、それ以外はライム
+            var barColor = (type == GaugeType.Hard || type == GaugeType.ExHard)
+                ? Color.OrangeRed : Color.Lime;
+            using var brush = new System.Drawing.SolidBrush(barColor);
+
+            // 80% ライン（Easy/Normal のクリアボーダー）
+            int threshY = h - 80 * h / 100;
+            using var threshPen = new System.Drawing.Pen(Color.FromArgb(60, 60, 60));
+            g.DrawLine(threshPen, 0, threshY, w, threshY);
+
+            for (int x = 0; x < w; x++) {
+                int idx = x * data.Length / w;
+                if (idx >= data.Length) continue;
+                int val = data[idx];
+                if (val <= 0) continue;
+                int barH = Math.Max(1, val * h / 100);
+                g.FillRectangle(brush, x, h - barH, 1, barH);
+            }
+
+            var oldImg = _gaugeGraph.Image;
+            _gaugeGraph.Image = bmp;
+            oldImg?.Dispose();
+        }
+
         public void UpdateIdle() {
             InvokeIfNeeded(() => {
                 _greenLabel.ForeColor = Color.DimGray;
                 _greenLabel.Text  = "---";
                 _subLabel.Text    = "";
                 _statusLabel.Text = "プレイ待機中";
+                var old = _gaugeGraph.Image;
+                _gaugeGraph.Image = null;
+                old?.Dispose();
             });
         }
 

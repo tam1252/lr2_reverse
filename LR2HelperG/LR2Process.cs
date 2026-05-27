@@ -13,7 +13,8 @@ namespace LR2HelperG {
         int Hispeed,
         int Scrollspeed,
         int GaugePct = -1,
-        GaugeType? GaugeKind = null
+        GaugeType? GaugeKind = null,
+        GaugeGraphData? Gauge = null
     ) {
         public static readonly LR2State Idle = new(false, 0, 0, 0, 0, 0);
     }
@@ -269,7 +270,8 @@ namespace LR2HelperG {
                 Hispeed:     hispeed,
                 Scrollspeed: scrollspeed,
                 GaugePct:    gaugePct,
-                GaugeKind:   gaugeKind
+                GaugeKind:   gaugeKind,
+                Gauge:       gauge
             );
         }
 
