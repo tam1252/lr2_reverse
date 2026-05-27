@@ -11,13 +11,11 @@ namespace LR2HelperG {
         int Lanecover,
         double Bpm,
         int Hispeed,
-        int Scrollspeed,
         int GaugePct = -1,
         GaugeType? GaugeKind = null,
-        GaugeGraphData? Gauge = null,
-        string Debug = ""
+        GaugeGraphData? Gauge = null
     ) {
-        public static readonly LR2State Idle = new(false, 0, 0, 0, 0, 0);
+        public static readonly LR2State Idle = new(false, 0, 0, 0, 0);
     }
 
     internal sealed class LR2Process : IDisposable {
@@ -30,14 +28,11 @@ namespace LR2HelperG {
         };
 
         // メモリ読み取りで使うオフセット（baseAddr 相対）
-        // 参考: chisaka-kr/LR2Helper greenvalue.cs
-        private const int OFF_HISPEED        = 0x00000;
-        private const int OFF_LANECOVER      = 0x00020;
-        private const int OFF_HISPEED_OPTION = 0x00048;
-        private const int OFF_SCROLLSPEED    = 0x00098;
-        private const int OFF_BPM            = 0x97950;  // double
-        private const int OFF_BPM_POWER      = 0x9FCE0;  // double
-        private const int OFF_SCENE          = 0x23DB4;
+        // 実測確認済み: 0x00 = SUDDEN+%、0x98 = hispeed × 10
+        private const int OFF_LANECOVER = 0x00000;  // SUDDEN+ (0-100)
+        private const int OFF_HISPEED   = 0x00098;  // hispeed × 10
+        private const int OFF_BPM       = 0x97950;  // double
+        private const int OFF_SCENE     = 0x23DB4;
 
         // baseAddr 捕捉用コードインジェクションのオフセット（prog_baseAddr 相対）
         private const int HOOK_SITE   = 0xE796;
@@ -243,15 +238,11 @@ namespace LR2HelperG {
         }
 
         private LR2State BuildState(GaugeGraphData? gauge) {
-            int hispeed      = ReadI32(Offset(OFF_HISPEED));
-            int lanecover    = ReadI32(Offset(OFF_LANECOVER));
-            int hispeedOpt   = ReadI32(Offset(OFF_HISPEED_OPTION));
-            int scrollspeed  = ReadI32(Offset(OFF_SCROLLSPEED));
-            double bpm       = ReadF64(Offset(OFF_BPM));
-            double bpmPower  = ReadF64(Offset(OFF_BPM_POWER));
+            int hispeed   = ReadI32(Offset(OFF_HISPEED));    // × 10
+            int lanecover = ReadI32(Offset(OFF_LANECOVER));  // 0-100
+            double bpm    = ReadF64(Offset(OFF_BPM));
 
-            double calBpm = CalcBpm(bpm, bpmPower, hispeedOpt);
-            double green  = CalcGreen(hispeed, scrollspeed, calBpm, lanecover);
+            double green = CalcGreen(hispeed, lanecover);
 
             int gaugePct        = -1;
             GaugeType? gaugeKind = null;
@@ -269,32 +260,25 @@ namespace LR2HelperG {
                 Lanecover:   lanecover,
                 Bpm:         bpm,
                 Hispeed:     hispeed,
-                Scrollspeed: scrollspeed,
                 GaugePct:    gaugePct,
                 GaugeKind:   gaugeKind,
-                Gauge:       gauge,
-                Debug:       $"HS:{hispeed} SC:{scrollspeed} B:{(int)bpm}"
+                Gauge:       gauge
             );
         }
 
         // ──────────────────────────────────────────────
         // 緑数字計算
-        // 式: 10 × (2173/725 × 1000) × DST_Y / (HISPEED × SCROLLSPEED)
-        //      × (150 / BPM) × (1 - LANECOVER/100)
+        // LR2 は BPM 変化に応じてメモリ上の hispeed を自動更新するため、
+        // BPM を式に含める必要はない
+        //
+        // green = 10 × (2173/725) × DST_Y / hispeed × (1 - LANECOVER/100)
+        //   hispeed: メモリ上の値 (実倍率 × 10)
         // ──────────────────────────────────────────────
 
-        private static double CalcBpm(double bpm, double bpmPower, int opt) {
-            double v = opt is > 0 and < 4 ? bpmPower * (int)bpm :
-                       opt == 4            ? 150.0 :
-                                             (int)bpm;
-            return v <= 0 ? 150.0 : v;
-        }
-
-        private double CalcGreen(int hispeed, int scrollspeed, double calBpm, int lanecover) {
-            if (hispeed <= 0 || scrollspeed <= 0 || calBpm <= 0) return 0;
-            return 10.0 * (2173.0 / 725.0 * 1000.0) * DstY
-                   / (hispeed * scrollspeed)
-                   * (150.0 / calBpm)
+        private double CalcGreen(int hispeed, int lanecover) {
+            if (hispeed <= 0) return 0;
+            return 10.0 * (2173.0 / 725.0) * DstY
+                   / hispeed
                    * (1.0 - lanecover / 100.0);
         }
 
