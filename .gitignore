@@ -1,0 +1,6 @@
+# ビルド成果物
+LR2HelperG/bin/
+LR2HelperG/obj/
+
+# 生成された実行ファイル（ソースから再ビルド可能）
+LR2gn.exe
