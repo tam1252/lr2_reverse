@@ -14,7 +14,8 @@ namespace LR2HelperG {
         int Scrollspeed,
         int GaugePct = -1,
         GaugeType? GaugeKind = null,
-        GaugeGraphData? Gauge = null
+        GaugeGraphData? Gauge = null,
+        string Debug = ""
     ) {
         public static readonly LR2State Idle = new(false, 0, 0, 0, 0, 0);
     }
@@ -271,7 +272,8 @@ namespace LR2HelperG {
                 Scrollspeed: scrollspeed,
                 GaugePct:    gaugePct,
                 GaugeKind:   gaugeKind,
-                Gauge:       gauge
+                Gauge:       gauge,
+                Debug:       $"HS:{hispeed} SC:{scrollspeed} B:{(int)bpm}"
             );
         }
 

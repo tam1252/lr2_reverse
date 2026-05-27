@@ -130,7 +130,7 @@ namespace LR2HelperG {
                 _greenLabel.ForeColor = Color.Lime;
                 _greenLabel.Text  = state.GreenNumber > 0
                     ? $"{(int)state.GreenNumber}" : "---";
-                _subLabel.Text    = $"LC:{state.Lanecover}%  HS:{state.Hispeed / 10.0:F1}";
+                _subLabel.Text    = state.Debug;  // DEBUG: 確認後に戻す
                 var gaugeStr = state.GaugePct >= 0
                     ? $"  {GaugePrefix(state.GaugeKind)}:{state.GaugePct}%"
                     : "";
